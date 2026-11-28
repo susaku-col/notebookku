@@ -6,3 +6,4 @@
 - [x] Verify the main workflow, tests, and current preview; keep unavailable inference and missing old data explicit.
 - [ ] Import existing projects, users, and media after their export is supplied.
 - [ ] Connect a compatible Python/GPU service before enabling VoiceStudio model inference.
+- [ ] Analyze the Bang Story archive and add a final video-studio stage based on its verified capabilities.
