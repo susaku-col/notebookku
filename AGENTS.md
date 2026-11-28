@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Studio architecture
+- Keep the creator in one five-stage route, store private project JSON in `public.education_projects`, and store uploaded PDFs/audio in the private `education-project-files` bucket with owner-folder access rules.
+- Keep the upstream VoiceStudio Python package isolated from the web runtime; its PyTorch models require a separately hosted compatible GPU service, so never import the package into the app's server or browser bundles.

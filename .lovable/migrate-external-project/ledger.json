@@ -1,0 +1,107 @@
+{
+  "source": [
+    "app-blueprint-guide-main.zip",
+    "VoiceStudio-main_1.zip"
+  ],
+  "primary_source": "app-blueprint-guide-main.zip",
+  "capabilities": [
+    {
+      "capability": "application code",
+      "source": "App Blueprint Guide",
+      "outcome": "Adopt as the primary TanStack education-video studio; its home page is only a placeholder and the planned studio UI is not present yet.",
+      "status": "in_progress",
+      "next_action": "Build the usable studio flow and integrate VoiceStudio source separately."
+    },
+    {
+      "capability": "voice model source",
+      "source": "VoiceStudio",
+      "outcome": "Retain the Python model library and licenses as a separate source package; its package requires Python 3.13+, PyTorch 2.8+, and model checkpoints are not included.",
+      "status": "in_progress",
+      "next_action": "Include the source package; a compatible GPU inference service remains necessary for actual cloning, design, or editing."
+    },
+    {
+      "capability": "schema",
+      "source": "App Blueprint Guide / Drizzle migration",
+      "outcome": "Created the owner-private education_projects table and private education-project-files bucket with owner-folder access rules in Lovable Cloud.",
+      "status": "migrated",
+      "next_action": "Verify a signed-in create/read/update/delete flow."
+    },
+    {
+      "capability": "records",
+      "source": "App Blueprint Guide database",
+      "outcome": "No CSV/JSON records export was attached; existing projects are not included in the preview.",
+      "status": "pending",
+      "next_action": "Request a sanitized export after the preview; never import raw credentials."
+    },
+    {
+      "capability": "auth identities",
+      "source": "App Blueprint Guide account-owned projects",
+      "outcome": "No user identity export was attached; old accounts cannot yet be verified or linked.",
+      "status": "pending",
+      "next_action": "Request the source user export after the preview and verify first-login ownership before access is granted."
+    },
+    {
+      "capability": "authorization",
+      "source": "App Blueprint Guide RLS policies",
+      "outcome": "Applied owner-only project and file access policies; no role or admin feature was detected.",
+      "status": "migrated",
+      "next_action": "Verify that a signed-in account can access only its own projects and files."
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "App Blueprint Guide private media bucket",
+      "outcome": "No stored PDF/audio file export was attached; original file bytes are not included.",
+      "status": "pending",
+      "next_action": "Request any existing project media export after the preview."
+    },
+    {
+      "capability": "external providers",
+      "source": "Lovable AI Gateway and VoiceStudio model checkpoints",
+      "outcome": "Keep the script-writing call on Lovable AI Gateway. VoiceStudio contains model implementation code but no hosted inference endpoint or checkpoint weights.",
+      "status": "pending",
+      "next_action": "Verify script generation when the gateway model is available; connect a compatible GPU service before claiming VoiceStudio generation works."
+    },
+    {
+      "capability": "public endpoints",
+      "source": "Both archives",
+      "outcome": "No public API endpoint implementation was detected.",
+      "status": "not_detected",
+      "next_action": "None identified in the supplied source."
+    },
+    {
+      "capability": "callbacks and webhooks",
+      "source": "Both archives",
+      "outcome": "No external callbacks or webhooks were detected.",
+      "status": "not_detected",
+      "next_action": "None identified in the supplied source."
+    },
+    {
+      "capability": "schedules",
+      "source": "Both archives",
+      "outcome": "No scheduled jobs were detected.",
+      "status": "not_detected",
+      "next_action": "None identified in the supplied source."
+    },
+    {
+      "capability": "secrets",
+      "source": "App Blueprint Guide archive",
+      "outcome": "Sensitive files were excluded from inspection and will not be copied; no provider secret values are retained.",
+      "status": "pending",
+      "next_action": "Use Lovable-managed AI Gateway; request no keys unless a future retained provider requires them."
+    },
+    {
+      "capability": "cutover",
+      "source": "Both archives",
+      "outcome": "No source live URL or cutover instruction was supplied; this work changes the current preview only.",
+      "status": "not_started",
+      "next_action": "Publish or replace a live site only when requested."
+    },
+    {
+      "capability": "verification",
+      "source": "Merged application",
+      "outcome": "Not yet verified.",
+      "status": "pending",
+      "next_action": "Verify the studio flow, build, tests, and database behavior."
+    }
+  ]
+}
