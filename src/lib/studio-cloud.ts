@@ -73,5 +73,6 @@ export async function getStudioMediaUrl(path: string): Promise<string> {
 
 export async function removeStudioMedia(path: string | null): Promise<void> {
   if (!path) return;
-  await supabase.storage.from(MEDIA_BUCKET).remove([path]);
+  const { error } = await supabase.storage.from(MEDIA_BUCKET).remove([path]);
+  if (error) throw new Error("Berkas media belum dapat dihapus.");
 }

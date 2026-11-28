@@ -8,23 +8,23 @@
     {
       "capability": "application code",
       "source": "App Blueprint Guide",
-      "outcome": "Adopt as the primary TanStack education-video studio; its home page is only a placeholder and the planned studio UI is not present yet.",
-      "status": "in_progress",
-      "next_action": "Build the usable studio flow and integrate VoiceStudio source separately."
+      "outcome": "Implemented the five-stage education-video studio at the home page and verified project editing, PDF/audio workflows, exports, and responsive layout.",
+      "status": "verified",
+      "next_action": "None for the preview; import old records when they are supplied."
     },
     {
       "capability": "voice model source",
       "source": "VoiceStudio",
-      "outcome": "Retain the Python model library and licenses as a separate source package; its package requires Python 3.13+, PyTorch 2.8+, and model checkpoints are not included.",
-      "status": "in_progress",
-      "next_action": "Include the source package; a compatible GPU inference service remains necessary for actual cloning, design, or editing."
+      "outcome": "Included the 133-file Python model package and licenses separately; narration notes, recording, upload, and playback are integrated. The package requires Python 3.13+, PyTorch 2.8+, model checkpoints, and compatible GPU compute.",
+      "status": "migrated",
+      "next_action": "Connect a compatible GPU inference service before offering actual voice cloning, design, or editing."
     },
     {
       "capability": "schema",
       "source": "App Blueprint Guide / Drizzle migration",
       "outcome": "Created the owner-private education_projects table and private education-project-files bucket with owner-folder access rules in Lovable Cloud.",
-      "status": "migrated",
-      "next_action": "Verify a signed-in create/read/update/delete flow."
+      "status": "verified",
+      "next_action": "None for the new preview schema."
     },
     {
       "capability": "records",
@@ -44,8 +44,8 @@
       "capability": "authorization",
       "source": "App Blueprint Guide RLS policies",
       "outcome": "Applied owner-only project and file access policies; no role or admin feature was detected.",
-      "status": "migrated",
-      "next_action": "Verify that a signed-in account can access only its own projects and files."
+      "status": "verified",
+      "next_action": "None for the new preview policies."
     },
     {
       "capability": "uploaded file bytes",
@@ -57,9 +57,9 @@
     {
       "capability": "external providers",
       "source": "Lovable AI Gateway and VoiceStudio model checkpoints",
-      "outcome": "Keep the script-writing call on Lovable AI Gateway. VoiceStudio contains model implementation code but no hosted inference endpoint or checkpoint weights.",
-      "status": "pending",
-      "next_action": "Verify script generation when the gateway model is available; connect a compatible GPU service before claiming VoiceStudio generation works."
+      "outcome": "Kept the source model on Lovable AI Gateway and verified a five-scene naskah generation. VoiceStudio has no hosted inference endpoint or checkpoint weights.",
+      "status": "partially_verified",
+      "next_action": "Connect a compatible GPU service before claiming VoiceStudio voice generation works."
     },
     {
       "capability": "public endpoints",
@@ -85,9 +85,9 @@
     {
       "capability": "secrets",
       "source": "App Blueprint Guide archive",
-      "outcome": "Sensitive files were excluded from inspection and will not be copied; no provider secret values are retained.",
-      "status": "pending",
-      "next_action": "Use Lovable-managed AI Gateway; request no keys unless a future retained provider requires them."
+      "outcome": "Sensitive source files were excluded and not copied. The AI Gateway uses Lovable-managed credentials; no user-owned provider secrets are needed for the preview.",
+      "status": "resolved",
+      "next_action": "None unless a future external inference service requires credentials."
     },
     {
       "capability": "cutover",
@@ -99,9 +99,9 @@
     {
       "capability": "verification",
       "source": "Merged application",
-      "outcome": "Not yet verified.",
-      "status": "pending",
-      "next_action": "Verify the studio flow, build, tests, and database behavior."
+      "outcome": "Build passed; 11 tests passed; signed-in project CRUD, cross-account privacy, PDF/audio uploads, PDF exports, mobile layout, and one five-scene AI script were verified. Temporary test records and files were removed.",
+      "status": "verified",
+      "next_action": "Verify migrated user access and records after their exports are provided."
     }
   ]
 }

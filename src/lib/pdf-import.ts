@@ -1,11 +1,12 @@
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-
 import { getPdfPreviewPages } from "@/lib/studio-utils";
 import type { SourcePage } from "@/lib/studio-types";
 
 export async function extractPdfPages(file: File): Promise<{ pageCount: number; pages: SourcePage[] }> {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  const [pdfjs, workerUrl] = await Promise.all([
+    import("pdfjs-dist"),
+    import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.default;
 
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   const document = await loadingTask.promise;

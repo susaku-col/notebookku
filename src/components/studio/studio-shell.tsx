@@ -173,6 +173,9 @@ export function StudioShell() {
   const localAudioUrlRef = useRef<string | null>(null);
   const pendingPdfRef = useRef<File | null>(null);
   const pendingNarrationRef = useRef<{ file: Blob; label: string; extension: string } | null>(null);
+  const projectWasEditedRef = useRef(false);
+  const pendingSavesRef = useRef(new Map<string, Promise<StudioProject>>());
+  const deletedProjectIdsRef = useRef(new Set<string>());
 
   const activeScene = project.scenes[selectedSceneIndex] ?? project.scenes[0] ?? null;
   const stageDetail = STAGE_DETAILS[activeStage];
@@ -183,6 +186,7 @@ export function StudioShell() {
   const totalDuration = totalSceneSeconds(project.scenes);
 
   function updateProject(changes: Partial<StudioProject>, forcedId?: string) {
+    projectWasEditedRef.current = true;
     const nextId = forcedId ?? (project.isDemo ? crypto.randomUUID() : project.id);
     setProject((current) => ({
       ...current,
@@ -212,6 +216,7 @@ export function StudioShell() {
       setUser(nextUser);
       setAuthReady(true);
       if (!nextUser) {
+        projectWasEditedRef.current = false;
         setSavedProjects([]);
         setNarrationUrl(null);
         setProject(createDemoProject());
@@ -242,7 +247,7 @@ export function StudioShell() {
         if (!active) return;
         setSavedProjects(projects);
         const firstProject = projects[0];
-        if (project.isDemo && firstProject) {
+        if (project.isDemo && firstProject && !projectWasEditedRef.current) {
           setProject(firstProject);
           setActiveStage(firstProject.lastStage);
           setSelectedSceneIndex(0);
@@ -257,15 +262,19 @@ export function StudioShell() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (!user || project.isDemo) {
+    if (!user || project.isDemo || deletedProjectIdsRef.current.has(project.id)) {
       setSaveState(project.isDemo ? "demo" : "idle");
       return;
     }
 
+    const userId = user.id;
     setSaveState("saving");
     let active = true;
     const timer = window.setTimeout(() => {
-      void saveStudioProject(user.id, project)
+      if (deletedProjectIdsRef.current.has(project.id)) return;
+      const pendingSave = saveStudioProject(userId, project);
+      pendingSavesRef.current.set(project.id, pendingSave);
+      void pendingSave
         .then((savedProject) => {
           if (!active) return;
           setSaveState("saved");
@@ -278,6 +287,11 @@ export function StudioShell() {
           if (!active) return;
           setSaveState("error");
           toast.error("Perubahan belum tersimpan. Periksa koneksi, lalu coba lagi.");
+        })
+        .finally(() => {
+          if (pendingSavesRef.current.get(project.id) === pendingSave) {
+            pendingSavesRef.current.delete(project.id);
+          }
         });
     }, 750);
 
@@ -399,6 +413,7 @@ export function StudioShell() {
 
   function handleNewProject() {
     const nextProject = createBlankProject(crypto.randomUUID());
+    projectWasEditedRef.current = false;
     setProject(nextProject);
     setActiveStage("idea");
     setSelectedSceneIndex(0);
@@ -406,6 +421,7 @@ export function StudioShell() {
   }
 
   function openProject(nextProject: StudioProject) {
+    projectWasEditedRef.current = false;
     setProject(nextProject);
     setActiveStage(nextProject.lastStage);
     setSelectedSceneIndex(0);
@@ -418,7 +434,10 @@ export function StudioShell() {
     if (!confirmed) return;
 
     setDeletingProjectId(targetProject.id);
+    deletedProjectIdsRef.current.add(targetProject.id);
     try {
+      const pendingSave = pendingSavesRef.current.get(targetProject.id);
+      if (pendingSave) await pendingSave.catch(() => null);
       await deleteStudioProject(user.id, targetProject.id);
       const fileRemoval = await Promise.allSettled([
         removeStudioMedia(targetProject.sourcePdfPath),
@@ -426,6 +445,7 @@ export function StudioShell() {
       ]);
       setSavedProjects((current) => current.filter((item) => item.id !== targetProject.id));
       if (project.id === targetProject.id) {
+        projectWasEditedRef.current = false;
         setProject(createDemoProject());
         setActiveStage("idea");
         setSelectedSceneIndex(0);
@@ -437,7 +457,9 @@ export function StudioShell() {
         toast.success("Proyek dihapus.");
       }
     } catch {
+      deletedProjectIdsRef.current.delete(targetProject.id);
       toast.error("Proyek belum dapat dihapus. Coba lagi.");
+      if (project.id === targetProject.id) updateProject({});
     } finally {
       setDeletingProjectId(null);
     }
@@ -509,7 +531,11 @@ export function StudioShell() {
 
       if (user) {
         path = await uploadStudioMedia(user.id, projectId, file, "source", "pdf");
-        if (project.sourcePdfPath) void removeStudioMedia(project.sourcePdfPath);
+        if (project.sourcePdfPath) {
+          void removeStudioMedia(project.sourcePdfPath).catch(() => {
+            toast.warning("PDF lama belum dapat dibersihkan, tetapi versi baru sudah tersimpan.");
+          });
+        }
       } else {
         pendingPdfRef.current = file;
       }
@@ -558,7 +584,11 @@ export function StudioShell() {
       if (user) {
         path = await uploadStudioMedia(user.id, projectId, file, "narration", extension);
         previewUrl = await getStudioMediaUrl(path);
-        if (project.narrationPath) void removeStudioMedia(project.narrationPath);
+        if (project.narrationPath) {
+          void removeStudioMedia(project.narrationPath).catch(() => {
+            toast.warning("Rekaman lama belum dapat dibersihkan, tetapi versi baru sudah tersimpan.");
+          });
+        }
       } else {
         pendingNarrationRef.current = { file, label, extension };
         setLocalAudioPreview(file);
