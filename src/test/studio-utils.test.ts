@@ -12,7 +12,7 @@ import {
   reorderScenes,
   STORYBOARD_CELLS_PER_PAGE,
 } from "@/lib/studio-utils";
-import { isAllowedStudioUpload, MAX_STUDIO_UPLOAD_BYTES } from "@/lib/studio-upload";
+import { isAllowedStudioUpload, MAX_STUDIO_UPLOAD_BYTES, MAX_STUDIO_VIDEO_UPLOAD_BYTES } from "@/lib/studio-upload";
 
 describe("educational studio rules", () => {
   it("keeps storyboard PDFs to four scenes per page in a 2-by-2 layout", () => {
@@ -69,5 +69,14 @@ describe("educational studio rules", () => {
   it("accepts audio recordings and rejects non-audio narration files", () => {
     expect(isAllowedStudioUpload("narration", "audio/webm", 1024)).toBe(true);
     expect(isAllowedStudioUpload("narration", "application/pdf", 1024)).toBe(false);
+  });
+
+  it("accepts supported private video formats up to the video storage limit", () => {
+    expect(MAX_STUDIO_VIDEO_UPLOAD_BYTES).toBe(100 * 1024 * 1024);
+    expect(isAllowedStudioUpload("video", "video/mp4", MAX_STUDIO_VIDEO_UPLOAD_BYTES)).toBe(true);
+    expect(isAllowedStudioUpload("video", "video/webm", 1024)).toBe(true);
+    expect(isAllowedStudioUpload("video", "video/quicktime", 1024)).toBe(true);
+    expect(isAllowedStudioUpload("video", "application/pdf", 1024)).toBe(false);
+    expect(isAllowedStudioUpload("video", "video/mp4", MAX_STUDIO_VIDEO_UPLOAD_BYTES + 1)).toBe(false);
   });
 });

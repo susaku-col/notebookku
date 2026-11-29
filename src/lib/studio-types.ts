@@ -6,9 +6,10 @@ export const STUDIO_STAGES = [
   { id: "storyboard", label: "Storyboard", shortLabel: "Visual", number: "03" },
   { id: "editor", label: "Editor", shortLabel: "Editor", number: "04" },
   { id: "export", label: "Ekspor", shortLabel: "Ekspor", number: "05" },
+  { id: "video", label: "Studio Video", shortLabel: "Video", number: "06" },
 ] as const;
 
-export const StudioStageSchema = z.enum(["idea", "script", "storyboard", "editor", "export"]);
+export const StudioStageSchema = z.enum(["idea", "script", "storyboard", "editor", "export", "video"]);
 export type StudioStage = z.infer<typeof StudioStageSchema>;
 
 export const PedagogyPhaseSchema = z.enum(["hook", "concept", "steps", "example", "quiz"]);
@@ -38,6 +39,15 @@ export const SceneSchema = z.object({
 
 export type StudioScene = z.infer<typeof SceneSchema>;
 
+export const StudioVideoClipSchema = z.object({
+  id: z.string(),
+  sceneId: z.string(),
+  path: z.string(),
+  fileName: z.string(),
+  durationSeconds: z.number().nonnegative(),
+});
+export type StudioVideoClip = z.infer<typeof StudioVideoClipSchema>;
+
 export const SourcePageSchema = z.object({
   page: z.number().int().positive(),
   text: z.string(),
@@ -64,6 +74,7 @@ export const StudioProjectSchema = z.object({
   sourcePageCount: z.number().int().nonnegative(),
   sourcePages: z.array(SourcePageSchema).max(15),
   scenes: z.array(SceneSchema),
+  videoClips: z.array(StudioVideoClipSchema).default([]),
   lastStage: StudioStageSchema,
   narrationPath: z.string().nullable(),
   narrationDurationSeconds: z.number().nonnegative().nullable(),

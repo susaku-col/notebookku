@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { StudioProjectSchema, type StudioProject } from "@/lib/studio-types";
 
 const MEDIA_BUCKET = "education-project-files";
+const VIDEO_BUCKET = "education-project-video";
 type ProjectJson = Database["public"]["Tables"]["education_projects"]["Row"]["project_data"];
 
 export async function loadStudioProjects(userId: string): Promise<StudioProject[]> {
@@ -65,9 +66,26 @@ export async function uploadStudioMedia(
   return path;
 }
 
+export async function uploadStudioVideo(userId: string, projectId: string, file: File): Promise<string> {
+  const extension = file.type === "video/mp4" ? "mp4" : file.type === "video/webm" ? "webm" : "mov";
+  const path = `${userId}/${projectId}/video-${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage.from(VIDEO_BUCKET).upload(path, file, {
+    contentType: file.type,
+    upsert: false,
+  });
+  if (error) throw new Error("Video belum tersimpan. Periksa koneksi dan coba lagi.");
+  return path;
+}
+
 export async function getStudioMediaUrl(path: string): Promise<string> {
   const { data, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(path, 60 * 60);
   if (error || !data?.signedUrl) throw new Error("Berkas proyek belum dapat dibuka.");
+  return data.signedUrl;
+}
+
+export async function getStudioVideoUrl(path: string): Promise<string> {
+  const { data, error } = await supabase.storage.from(VIDEO_BUCKET).createSignedUrl(path, 60 * 60);
+  if (error || !data?.signedUrl) throw new Error("Video proyek belum dapat dibuka.");
   return data.signedUrl;
 }
 
@@ -75,4 +93,10 @@ export async function removeStudioMedia(path: string | null): Promise<void> {
   if (!path) return;
   const { error } = await supabase.storage.from(MEDIA_BUCKET).remove([path]);
   if (error) throw new Error("Berkas media belum dapat dihapus.");
+}
+
+export async function removeStudioVideo(path: string | null): Promise<void> {
+  if (!path) return;
+  const { error } = await supabase.storage.from(VIDEO_BUCKET).remove([path]);
+  if (error) throw new Error("Video proyek belum dapat dihapus.");
 }

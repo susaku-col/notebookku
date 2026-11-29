@@ -8,6 +8,13 @@
       "when": 1795832261921,
       "tag": "0000_create_education_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795937011624,
+      "tag": "0001_allow_private_education_video_files",
+      "breakpoints": true
     }
   ]
 }

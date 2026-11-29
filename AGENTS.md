@@ -30,5 +30,5 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Studio architecture
-- Keep the creator in one five-stage route, store private project JSON in `public.education_projects`, and store uploaded PDFs/audio in the private `education-project-files` bucket with owner-folder access rules.
+- Keep the creator in one six-stage route—Ide, Naskah, Storyboard, Editor, Ekspor, Studio Video—so project context stays continuous; store private project JSON in `public.education_projects`, PDFs/audio in `education-project-files`, and video clips in `education-project-video` with owner-folder access rules.
 - Keep the upstream VoiceStudio Python package isolated from the web runtime; its PyTorch models require a separately hosted compatible GPU service, so never import the package into the app's server or browser bundles.

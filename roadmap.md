@@ -7,3 +7,4 @@
 - [ ] Import existing projects, users, and media after their export is supplied.
 - [ ] Connect a compatible Python/GPU service before enabling VoiceStudio model inference.
 - [ ] Analyze the Bang Story archive and add a final video-studio stage based on its verified capabilities.
+- [ ] Analyze the YouTube reference and shape the final video output around narration with mixed 2D/3D animation.
