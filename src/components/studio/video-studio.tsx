@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import type { StudioProject, StudioScene, StudioVideoClip } from "@/lib/studio-types";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -18,7 +18,7 @@ import { toast } from "sonner";
 type ThreeRuntime = {
   canvas: HTMLCanvasElement;
   resize: (width: number, height: number) => void;
-  draw: (seconds: number, style: StudioScene["animationStyle"]) => void;
+  draw: (seconds: number, style: StudioScene["animationStyle"], subjectKey: string) => void;
   dispose: () => void;
 };
 
@@ -118,10 +118,14 @@ async function createThreeRuntime(width: number, height: number): Promise<ThreeR
       group.rotation.y = seconds * 0.34;
       group.rotation.x = Math.sin(seconds * 0.55) * 0.16;
       group.rotation.z = Math.cos(seconds * 0.32) * 0.08;
-      orbits.forEach((ring, index) => {
-        ring.rotation.z += index * 0.0004;
+      const biological = subjectKey === "biology";
+      const geometryOnly = subjectKey === "mathematics" || subjectKey === "technology";
+      core.scale.setScalar(biological ? 1.28 : geometryOnly ? 0.78 : 1);
+      orbits.forEach((ring) => {
+        ring.visible = !biological;
       });
       electrons.forEach((electron, index) => {
+        electron.visible = !biological;
         const phase = seconds * (0.8 + index * 0.16) + index * 2.1;
         const tilt = index * 0.74;
         electron.position.set(
@@ -132,7 +136,7 @@ async function createThreeRuntime(width: number, height: number): Promise<ThreeR
       });
       satellites.forEach((satellite, index) => {
         satellite.rotation.y = seconds * (index ? -0.24 : 0.2);
-        satellite.position.y += Math.sin(seconds + index) * 0.0008;
+        satellite.position.y = (index ? 0.5 : -0.5) + Math.sin(seconds + index) * 0.14;
       });
       renderer.render(scene, camera);
     },
@@ -156,7 +160,7 @@ function coverVideoFrame(context: CanvasRenderingContext2D, video: HTMLVideoElem
   context.drawImage(video, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
 }
 
-function drawFlatDiagram(context: CanvasRenderingContext2D, width: number, height: number, seconds: number) {
+function drawFlatDiagram(context: CanvasRenderingContext2D, width: number, height: number, seconds: number, subjectKey: string) {
   const primary = readColorToken("--primary");
   const secondary = readColorToken("--secondary-foreground");
   const accent = readColorToken("--chart-3");
@@ -164,6 +168,78 @@ function drawFlatDiagram(context: CanvasRenderingContext2D, width: number, heigh
   const centerX = width * 0.5;
   const centerY = height * 0.48;
   const radius = Math.min(width, height) * 0.17;
+
+  if (subjectKey === "mathematics") {
+    context.save();
+    context.strokeStyle = border;
+    context.lineWidth = Math.max(2, width * 0.003);
+    context.beginPath();
+    context.moveTo(width * 0.2, height * 0.58);
+    context.lineTo(width * 0.8, height * 0.58);
+    context.moveTo(width * 0.5, height * 0.25);
+    context.lineTo(width * 0.5, height * 0.78);
+    context.stroke();
+    context.strokeStyle = primary;
+    context.lineWidth = Math.max(4, width * 0.006);
+    context.beginPath();
+    for (let step = 0; step <= 60; step += 1) {
+      const x = width * 0.22 + (width * 0.56 * step) / 60;
+      const y = height * 0.52 - Math.sin(step / 8 + seconds) * height * 0.14;
+      if (step === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    }
+    context.stroke();
+    context.restore();
+    return;
+  }
+
+  if (subjectKey === "technology") {
+    const nodes = [
+      [0.26, 0.42], [0.5, 0.32], [0.73, 0.45], [0.38, 0.68], [0.64, 0.7],
+    ];
+    context.save();
+    context.strokeStyle = secondary;
+    context.lineWidth = Math.max(2, width * 0.003);
+    [[0, 1], [1, 2], [0, 3], [3, 4], [4, 2], [1, 4]].forEach(([from, to]) => {
+      const first = nodes[from];
+      const second = nodes[to];
+      if (!first || !second) return;
+      context.beginPath();
+      context.moveTo(width * first[0], height * first[1]);
+      context.lineTo(width * second[0], height * second[1]);
+      context.stroke();
+    });
+    nodes.forEach(([x, y], index) => {
+      context.fillStyle = index % 2 ? accent : primary;
+      context.beginPath();
+      context.arc(width * x, height * y + Math.sin(seconds * 1.4 + index) * height * 0.012, radius * 0.2, 0, Math.PI * 2);
+      context.fill();
+    });
+    context.restore();
+    return;
+  }
+
+  if (subjectKey === "biology") {
+    context.save();
+    context.strokeStyle = secondary;
+    context.lineWidth = Math.max(3, width * 0.004);
+    context.beginPath();
+    context.ellipse(centerX, centerY, radius * 1.8, radius * 1.25, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.fillStyle = primary;
+    context.beginPath();
+    context.arc(centerX, centerY, radius * 0.48, 0, Math.PI * 2);
+    context.fill();
+    for (let index = 0; index < 5; index += 1) {
+      const angle = seconds * 0.1 + (index * Math.PI * 2) / 5;
+      context.fillStyle = index % 2 ? accent : secondary;
+      context.beginPath();
+      context.arc(centerX + Math.cos(angle) * radius * 1.2, centerY + Math.sin(angle) * radius * 0.78, radius * 0.16, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+    return;
+  }
 
   context.save();
   context.globalAlpha = 0.42;
@@ -270,6 +346,7 @@ function drawVideoFrame(
   canvas: HTMLCanvasElement,
   scene: StudioScene,
   seconds: number,
+  subjectKey: string,
   runtime: ThreeRuntime | null,
   media: HTMLVideoElement | null,
 ) {
@@ -286,11 +363,11 @@ function drawVideoFrame(
   context.fillRect(0, 0, width, height);
 
   if (media) coverVideoFrame(context, media, width, height);
-  else if (scene.animationStyle !== "3d" || !runtime) drawFlatDiagram(context, width, height, seconds);
+  else if (scene.animationStyle !== "3d" || !runtime) drawFlatDiagram(context, width, height, seconds, subjectKey);
 
   if (runtime) {
     runtime.resize(width, height);
-    runtime.draw(seconds, scene.animationStyle);
+    runtime.draw(seconds, scene.animationStyle, subjectKey);
     if (scene.animationStyle !== "2d") {
       context.drawImage(runtime.canvas, 0, 0, width, height);
     }
@@ -640,7 +717,7 @@ export function VideoStudio({
     onUpdateProject({ scenes });
   }
 
-  async function handleVideoSelected(event: React.ChangeEvent<HTMLInputElement>) {
+  async function handleVideoSelected(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !selectedScene) return;
@@ -659,19 +736,20 @@ export function VideoStudio({
       const durationSeconds = await measureVideoDuration(file);
       if (durationSeconds <= 0) throw new Error("Durasi video belum dapat dibaca.");
       const projectId = project.isDemo ? crypto.randomUUID() : project.id;
-      savedPath = await uploadStudioVideo(userId, projectId, file);
-      const signedUrl = await getStudioVideoUrl(savedPath);
+      const uploadedPath = await uploadStudioVideo(userId, projectId, file);
+      savedPath = uploadedPath;
+      const signedUrl = await getStudioVideoUrl(uploadedPath);
       const replacement: StudioVideoClip = {
         id: crypto.randomUUID(),
         sceneId: selectedScene.id,
-        path: savedPath,
+        path: uploadedPath,
         fileName: file.name,
         durationSeconds,
       };
       const previous = project.videoClips.find((clip) => clip.sceneId === selectedScene.id);
       const videoClips = [...project.videoClips.filter((clip) => clip.sceneId !== selectedScene.id), replacement];
       onUpdateProject({ videoClips }, project.isDemo ? projectId : undefined);
-      setVideoUrls((current) => ({ ...current, [savedPath as string]: signedUrl }));
+      setVideoUrls((current) => ({ ...current, [uploadedPath]: signedUrl }));
       if (previous) {
         try {
           await removeStudioVideo(previous.path);
