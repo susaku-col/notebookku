@@ -47,7 +47,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { extractPdfPages } from "@/lib/pdf-import";
-import { deleteStudioProject, getStudioMediaUrl, loadStudioProjects, removeStudioMedia, saveStudioProject, uploadStudioMedia } from "@/lib/studio-cloud";
+import { deleteStudioProject, getStudioMediaUrl, loadStudioProjects, removeStudioMedia, removeStudioVideo, saveStudioProject, uploadStudioMedia } from "@/lib/studio-cloud";
 import { PEDAGOGY_LABELS, SUBJECT_PRESETS, createBlankProject, createDemoProject } from "@/lib/studio-presets";
 import {
   estimateNarrationSeconds,
@@ -60,6 +60,7 @@ import {
 } from "@/lib/studio-utils";
 import { isAllowedStudioUpload } from "@/lib/studio-upload";
 import { STUDIO_STAGES, type StudioProject, type StudioScene, type StudioStage, type VoiceMode } from "@/lib/studio-types";
+import { VideoStudio } from "@/components/studio/video-studio";
 import { generateStudioLesson } from "@/lib/script-ai.functions";
 
 const STAGE_DETAILS: Record<StudioStage, { eyebrow: string; title: string; description: string }> = {
@@ -88,6 +89,11 @@ const STAGE_DETAILS: Record<StudioStage, { eyebrow: string; title: string; descr
     title: "Siapkan bahan produksi.",
     description: "Unduh naskah dan storyboard PDF; render video belum tersedia.",
   },
+  video: {
+    eyebrow: "TAHAP 06 · STUDIO VIDEO",
+    title: "Rangkai pelajaran menjadi video.",
+    description: "Susun animasi 2D/3D, video adegan, dan narasi dalam satu hasil akhir.",
+  },
 };
 
 const STAGE_ICONS = {
@@ -96,6 +102,7 @@ const STAGE_ICONS = {
   storyboard: PanelsTopLeft,
   editor: Clapperboard,
   export: Download,
+  video: Video,
 } satisfies Record<StudioStage, typeof Lightbulb>;
 
 const VOICE_MODES: Array<{ id: VoiceMode; label: string; detail: string }> = [
@@ -442,6 +449,7 @@ export function StudioShell() {
       const fileRemoval = await Promise.allSettled([
         removeStudioMedia(targetProject.sourcePdfPath),
         removeStudioMedia(targetProject.narrationPath),
+        ...targetProject.videoClips.map((clip) => removeStudioVideo(clip.path)),
       ]);
       setSavedProjects((current) => current.filter((item) => item.id !== targetProject.id));
       if (project.id === targetProject.id) {
@@ -689,7 +697,12 @@ export function StudioShell() {
     const scenes = project.scenes
       .filter((scene) => scene.id !== sceneId)
       .map((scene, index) => ({ ...scene, number: index + 1 }));
-    updateProject({ scenes });
+    const removedVideos = project.videoClips.filter((clip) => clip.sceneId === sceneId);
+    const videoClips = project.videoClips.filter((clip) => clip.sceneId !== sceneId);
+    updateProject({ scenes, videoClips });
+    void Promise.all(removedVideos.map((clip) => removeStudioVideo(clip.path))).catch(() => {
+      toast.warning("Adegan dihapus, tetapi sebagian berkas videonya belum dapat dibersihkan.");
+    });
     setSelectedSceneIndex((current) => Math.max(0, Math.min(current, scenes.length - 1)));
   }
 
@@ -1006,7 +1019,7 @@ export function StudioShell() {
             </div>
           </div>
 
-          <div className="mb-8 grid grid-cols-5 gap-1" aria-hidden="true">
+          <div className="mb-8 grid grid-cols-6 gap-1" aria-hidden="true">
             {STUDIO_STAGES.map((stage) => (
               <div key={stage.id} className={`h-1 rounded-full ${STUDIO_STAGES.findIndex((item) => item.id === stage.id) <= STUDIO_STAGES.findIndex((item) => item.id === activeStage) ? "bg-primary" : "bg-border"}`} />
             ))}
@@ -1396,10 +1409,11 @@ export function StudioShell() {
               </div>
               <aside className="space-y-5 border-t border-border pt-5 xl:border-l xl:border-t-0 xl:pl-7 xl:pt-0">
                 <div className="flex items-start gap-3">
-                  <Video className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <div><h3 className="font-semibold">Video final</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Ekspor MP4 belum aktif karena aplikasi belum memiliki layanan render video nyata.</p></div>
+                  <Video className="mt-0.5 size-5 shrink-0 text-secondary-foreground" aria-hidden="true" />
+                  <div><h3 className="font-semibold">Studio Video</h3><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Pratinjau animasi edukasi, gabungkan narasi, lalu unduh hasil WebM.</p></div>
                 </div>
-                <Button type="button" disabled title="Layanan render video belum terhubung" className="w-full"><Video className="size-4" aria-hidden="true" />MP4 belum tersedia</Button>
+                <Button type="button" onClick={() => changeStage("video")} className="w-full"><Video className="size-4" aria-hidden="true" />Buka Studio Video</Button>
+                <p className="text-xs leading-relaxed text-muted-foreground">MP4 dan pembuatan video AI belum tersedia.</p>
                 <div className="border-y border-border py-4">
                   <p className="text-sm font-medium">Periksa sebelum mengunduh</p>
                   <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
@@ -1411,6 +1425,22 @@ export function StudioShell() {
                 <Button type="button" variant="ghost" onClick={() => changeStage("editor")}><ArrowLeft className="size-4" aria-hidden="true" />Kembali ke editor</Button>
               </aside>
             </section>
+          ) : null}
+
+          {activeStage === "video" ? (
+            <VideoStudio
+              project={project}
+              selectedSceneIndex={selectedSceneIndex}
+              userId={user?.id ?? null}
+              narrationUrl={narrationUrl}
+              onSelectScene={setSelectedSceneIndex}
+              onUpdateProject={updateProject}
+              onRequestSignIn={() => {
+                setAuthPanelOpen(true);
+                setAuthNotice("Masuk untuk mengunggah video privat bersama proyek Anda.");
+              }}
+              onBackToEditor={() => changeStage("editor")}
+            />
           ) : null}
 
           <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import type { Mesh } from "three";
 import type { StudioProject, StudioScene, StudioVideoClip } from "@/lib/studio-types";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -38,16 +39,24 @@ const RATIO_CLASSES: Record<StudioProject["ratio"], string> = {
   "9:16": "aspect-[9/16] mx-auto max-w-sm",
   "1:1": "aspect-square mx-auto max-w-2xl",
 };
+const MAX_VIDEO_UPLOAD_MB = Math.round(MAX_STUDIO_VIDEO_UPLOAD_BYTES / (1024 * 1024));
 
 function readColorToken(name: string): string {
+  const theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
+  const cacheKey = `${theme}:${name}`;
+  const cached = colorTokenCache.get(cacheKey);
+  if (cached) return cached;
   const probe = document.createElement("canvas").getContext("2d");
   const bodyColor = getComputedStyle(document.body).color;
   if (!probe) return bodyColor;
   probe.fillStyle = bodyColor;
   const token = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   if (token) probe.fillStyle = token;
+  colorTokenCache.set(cacheKey, probe.fillStyle);
   return probe.fillStyle;
 }
+
+const colorTokenCache = new Map<string, string>();
 
 async function createThreeRuntime(width: number, height: number): Promise<ThreeRuntime> {
   const THREE = await import("three");
@@ -84,8 +93,8 @@ async function createThreeRuntime(width: number, height: number): Promise<ThreeR
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.68, 36, 28), nucleusMaterial);
   group.add(core);
 
-  const orbits: THREE.Mesh[] = [];
-  const electrons: THREE.Mesh[] = [];
+  const orbits: Mesh[] = [];
+  const electrons: Mesh[] = [];
   for (let index = 0; index < 3; index += 1) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.018, 8, 84), orbitMaterial.clone());
     ring.rotation.set(index * 0.74, index * 0.88, index * 0.55);
@@ -113,7 +122,7 @@ async function createThreeRuntime(width: number, height: number): Promise<ThreeR
       camera.aspect = nextWidth / nextHeight;
       camera.updateProjectionMatrix();
     },
-    draw(seconds, style) {
+    draw(seconds, style, subjectKey) {
       group.visible = style !== "2d";
       group.rotation.y = seconds * 0.34;
       group.rotation.x = Math.sin(seconds * 0.55) * 0.16;
@@ -194,13 +203,14 @@ function drawFlatDiagram(context: CanvasRenderingContext2D, width: number, heigh
   }
 
   if (subjectKey === "technology") {
-    const nodes = [
+    const nodes: Array<[number, number]> = [
       [0.26, 0.42], [0.5, 0.32], [0.73, 0.45], [0.38, 0.68], [0.64, 0.7],
     ];
+    const links: Array<[number, number]> = [[0, 1], [1, 2], [0, 3], [3, 4], [4, 2], [1, 4]];
     context.save();
     context.strokeStyle = secondary;
     context.lineWidth = Math.max(2, width * 0.003);
-    [[0, 1], [1, 2], [0, 3], [3, 4], [4, 2], [1, 4]].forEach(([from, to]) => {
+    links.forEach(([from, to]) => {
       const first = nodes[from];
       const second = nodes[to];
       if (!first || !second) return;
@@ -367,8 +377,8 @@ function drawVideoFrame(
 
   if (runtime) {
     runtime.resize(width, height);
-    runtime.draw(seconds, scene.animationStyle, subjectKey);
     if (scene.animationStyle !== "2d") {
+      runtime.draw(seconds, scene.animationStyle, subjectKey);
       context.drawImage(runtime.canvas, 0, 0, width, height);
     }
   }
@@ -605,8 +615,7 @@ export function VideoStudio({
           const videoClip = currentProject.videoClips.find((clip) => clip.sceneId === position.scene.id);
           const signedUrl = videoClip ? urlsRef.current[videoClip.path] : undefined;
           const video = signedUrl && previewVideoRef.current?.currentSrc === signedUrl ? previewVideoRef.current : null;
-          runtimeRef.current?.draw(position.localSeconds, position.scene.animationStyle);
-          drawVideoFrame(canvas, position.scene, position.localSeconds, runtimeRef.current, video);
+          drawVideoFrame(canvas, position.scene, position.localSeconds, currentProject.subjectKey, runtimeRef.current, video);
         } else {
           const context = canvas.getContext("2d");
           if (context) {
@@ -726,7 +735,7 @@ export function VideoStudio({
       return;
     }
     if (!isAllowedStudioUpload("video", file.type, file.size)) {
-      toast.error("Pilih MP4, WebM, atau MOV berukuran maksimal 100 MB.");
+      toast.error(`Pilih MP4, WebM, atau MOV berukuran maksimal ${MAX_VIDEO_UPLOAD_MB} MB.`);
       return;
     }
 
@@ -833,10 +842,12 @@ export function VideoStudio({
 
       audioContext = new AudioContext();
       const audioDestination = audioContext.createMediaStreamDestination();
-      exportAudio = new Audio(narrationUrl);
-      exportAudio.crossOrigin = "anonymous";
-      await waitForAudioMetadata(exportAudio);
-      const audioSource = audioContext.createMediaElementSource(exportAudio);
+      const renderAudio = new Audio();
+      exportAudio = renderAudio;
+      renderAudio.crossOrigin = "anonymous";
+      renderAudio.src = narrationUrl;
+      await waitForAudioMetadata(renderAudio);
+      const audioSource = audioContext.createMediaElementSource(renderAudio);
       audioSource.connect(audioDestination);
       audioDestination.stream.getAudioTracks().forEach((track) => stream?.addTrack(track));
       await audioContext.resume();
@@ -851,7 +862,7 @@ export function VideoStudio({
         recorder?.addEventListener("error", () => reject(new Error("WebM belum berhasil dibuat.")), { once: true });
       });
       recorder.start(1000);
-      await exportAudio.play();
+      await renderAudio.play();
 
       exportVideo = document.createElement("video");
       exportVideo.preload = "auto";
@@ -861,6 +872,7 @@ export function VideoStudio({
       const sceneTotal = project.scenes.reduce((total, scene) => total + scene.durationSeconds, 0);
       const finalDuration = Math.max(sceneTotal, project.narrationDurationSeconds ?? 0);
       let completed = 0;
+      let lastProgressUpdate = 0;
 
       for (let index = 0; index < project.scenes.length; index += 1) {
         if (cancelExportRef.current) {
@@ -885,9 +897,11 @@ export function VideoStudio({
         let sceneElapsed = 0;
         while (sceneElapsed < duration && !cancelExportRef.current) {
           sceneElapsed = (performance.now() - sceneStartedAt) / 1000;
-          runtimeRef.current?.draw(sceneElapsed, scene.animationStyle);
-          drawVideoFrame(canvas, scene, sceneElapsed, runtimeRef.current, mediaUrl ? exportVideo : null);
-          setExportProgress(Math.min(99, Math.round(((completed + Math.min(sceneElapsed, duration)) / finalDuration) * 100)));
+          drawVideoFrame(canvas, scene, sceneElapsed, project.subjectKey, runtimeRef.current, mediaUrl ? exportVideo : null);
+          if (performance.now() - lastProgressUpdate > 120) {
+            setExportProgress(Math.min(99, Math.round(((completed + Math.min(sceneElapsed, duration)) / finalDuration) * 100)));
+            lastProgressUpdate = performance.now();
+          }
           await nextFrame();
         }
         if (cancelExportRef.current) cancelled = true;
@@ -1040,7 +1054,7 @@ export function VideoStudio({
                     <Upload className="size-4" aria-hidden="true" />Masuk untuk mengunggah video
                   </Button>
                 )}
-                <p className="text-xs leading-relaxed text-muted-foreground">MP4, WebM, atau MOV · maks. 100 MB</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">MP4, WebM, atau MOV · maks. {MAX_VIDEO_UPLOAD_MB} MB</p>
                 {selectedClip ? (
                   <div className="flex items-center gap-2 border-t border-border pt-3">
                     <div className="min-w-0 flex-1">
@@ -1126,7 +1140,6 @@ export function VideoStudio({
       </div>
 
       <video ref={previewVideoRef} className="sr-only" aria-hidden="true" />
-      <audio ref={audioRef} src={narrationUrl ?? undefined} className="sr-only" aria-hidden="true" />
     </section>
   );
 }
