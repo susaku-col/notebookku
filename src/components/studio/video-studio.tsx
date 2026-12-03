@@ -400,13 +400,13 @@ function drawVideoFrame(
   context.restore();
 }
 
-function measureVideoDuration(file: File): Promise<number> {
+function measureVideoDuration(file: File, fallbackDurationSeconds: number): Promise<number> {
   const source = URL.createObjectURL(file);
   const video = document.createElement("video");
   video.preload = "metadata";
   return new Promise((resolve, reject) => {
     video.onloadedmetadata = () => {
-      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : fallbackDurationSeconds;
       URL.revokeObjectURL(source);
       resolve(duration);
     };
@@ -742,7 +742,7 @@ export function VideoStudio({
     setUploading(true);
     let savedPath: string | null = null;
     try {
-      const durationSeconds = await measureVideoDuration(file);
+      const durationSeconds = await measureVideoDuration(file, selectedScene.durationSeconds);
       if (durationSeconds <= 0) throw new Error("Durasi video belum dapat dibaca.");
       const projectId = project.isDemo ? crypto.randomUUID() : project.id;
       const uploadedPath = await uploadStudioVideo(userId, projectId, file);
